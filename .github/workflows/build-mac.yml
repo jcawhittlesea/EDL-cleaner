@@ -1,0 +1,43 @@
+name: Build EDL Cleaner for Mac
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyinstaller
+      - run: pyinstaller --onefile --name edl-cleaner-${{ matrix.arch }} protools_edl_to_xlsx.py
+      - run: ./dist/edl-cleaner-${{ matrix.arch }} --help
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bin-${{ matrix.arch }}
+          path: dist/edl-cleaner-${{ matrix.arch }}
+
+  package:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: bin-*
+          merge-multiple: true
+          path: pkg
+      - run: cp EDL_Cleaner.applescript build_app.sh pkg/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EDL_Cleaner_Mac
+          path: pkg
